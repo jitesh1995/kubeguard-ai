@@ -1,0 +1,69 @@
+
+"use client";
+
+import { useState, useEffect } from "react";
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { cn } from "@/lib/utils";
+import { motion } from "framer-motion";
+
+interface MetricCardProps {
+    title: string;
+    data: any[];
+    color: string;
+    value: string;
+    unit: string;
+    trend?: string;
+}
+
+export function MetricCard({ title, data, color, value, unit, trend }: MetricCardProps) {
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="glass-panel rounded-xl p-4 flex flex-col h-full border-t-2"
+            style={{ borderColor: color }}
+        >
+            <div className="flex justify-between items-start mb-2">
+                <div>
+                    <h3 className="text-gray-400 text-sm uppercase tracking-wider font-semibold">{title}</h3>
+                    <div className="flex items-baseline mt-1 space-x-2">
+                        <span className="text-2xl font-bold font-mono text-white">{value}</span>
+                        <span className="text-gray-500 text-xs">{unit}</span>
+                    </div>
+                </div>
+                {trend && (
+                    <span className={cn("text-xs px-2 py-1 rounded bg-opacity-20", trend.startsWith('+') ? "bg-red-500 text-red-500" : "bg-green-500 text-green-500")}>
+                        {trend}
+                    </span>
+                )}
+            </div>
+
+            <div className="flex-grow w-full h-[100px] mt-2">
+                <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={data}>
+                        <defs>
+                            <linearGradient id={`gradient-${title}`} x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor={color} stopOpacity={0.3} />
+                                <stop offset="95%" stopColor={color} stopOpacity={0} />
+                            </linearGradient>
+                        </defs>
+                        <Tooltip
+                            contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '8px' }}
+                            itemStyle={{ color: '#fff' }}
+                            labelStyle={{ display: 'none' }}
+                        />
+                        <Area
+                            type="monotone"
+                            dataKey="value"
+                            stroke={color}
+                            strokeWidth={2}
+                            fillOpacity={1}
+                            fill={`url(#gradient-${title})`}
+                            isAnimationActive={false}
+                        />
+                    </AreaChart>
+                </ResponsiveContainer>
+            </div>
+        </motion.div>
+    );
+}
