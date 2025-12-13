@@ -29,7 +29,7 @@
 
 1.  **Clone the repository**
     ```bash
-    git clone https://github.com/yourusername/kubeguard-ai.git
+    git clone https://github.com/jitesh1995/kubeguard-ai.git
     cd kubeguard-ai
     ```
 
@@ -72,4 +72,4 @@
 
 ---
 
-Made with ❤️ by [Your Name]
+Made with ❤️ by [jitesh1995](https://github.com/jitesh1995)

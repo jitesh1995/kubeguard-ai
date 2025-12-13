@@ -1,6 +1,7 @@
 {
   "name": "kubeguard-ai",
   "version": "0.1.0",
+  "author": "jitesh1995 <jxk7806@gmail.com>",
   "private": true,
   "scripts": {
     "dev": "next dev",
