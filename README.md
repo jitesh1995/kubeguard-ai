@@ -1,8 +1,9 @@
 
 # 🛡️ KubeGuard AI: Autonomous Infrastructure Healing Platform
 
-![KubeGuard Demo](/demo-banner.png) 
-*(Note: You can replace this with a screenshot of the dashboard)*
+[![CI](https://github.com/jitesh1995/kubeguard-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/jitesh1995/kubeguard-ai/actions/workflows/ci.yml)
+
+![KubeGuard Demo](public/demo-banner.png)
 
 > **"SREs sleep while KubeGuard fixes production."**
 
@@ -19,7 +20,7 @@
 
 ## 🛠️ Tech Stack
 
-*   **Framework**: [Next.js 15](https://nextjs.org/) (App Router)
+*   **Framework**: [Next.js 16](https://nextjs.org/) (App Router)
 *   **Language**: TypeScript
 *   **Styling**: Tailwind CSS (Cyberpunk / Glassmorphism Design)
 *   **Visualization**: Recharts & Framer Motion for smooth animations
@@ -45,6 +46,19 @@
 
 4.  **Open the dashboard**
     Navigate to [http://localhost:3000](http://localhost:3000).
+
+Requires Node.js 20.9+ (Next.js 16).
+
+### Checks
+
+The same checks run in CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) on every push and pull request:
+
+```bash
+npm run lint        # ESLint (next/core-web-vitals + TypeScript rules)
+npx tsc --noEmit    # type-check
+npm run build       # production build
+npm audit --audit-level=high
+```
 
 ## 🎮 How to Run the Demo
 
