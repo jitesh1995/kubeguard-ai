@@ -4,46 +4,34 @@
 import { useState, useEffect } from "react";
 import { MetricCard } from "@/components/metric-card";
 import { AgentTerminal } from "@/components/agent-terminal";
-import { generateMetricData, generateLog } from "@/lib/simulation"; // We will create this next
-import { Play, RotateCw, AlertTriangle, ShieldCheck, Activity } from "lucide-react";
+import { useHasMounted } from "@/lib/hooks/use-has-mounted";
+import {
+  appendPoint,
+  initialLogs,
+  initialSeries,
+  makeLog,
+  type ClusterStatus,
+  type LogEntry,
+  type LogLevel,
+  type MetricPoint,
+} from "@/lib/simulation";
+import { AlertTriangle, ShieldCheck, Activity } from "lucide-react";
 
 export default function Dashboard() {
-  const [cpuData, setCpuData] = useState<any[]>([]);
-  const [memData, setMemData] = useState<any[]>([]);
-  const [logs, setLogs] = useState<any[]>([]);
-  const [status, setStatus] = useState<"HEALTHY" | "CRITICAL" | "HEALING">("HEALTHY");
-  const [isClient, setIsClient] = useState(false);
+  // Lazy initializers seed the data once. (Previously the seeding lived in an effect keyed on
+  // `status`, so every status change wiped the incident logs and reset the charts.)
+  const [cpuData, setCpuData] = useState<MetricPoint[]>(() => initialSeries("cpu"));
+  const [memData, setMemData] = useState<MetricPoint[]>(() => initialSeries("memory"));
+  const [logs, setLogs] = useState<LogEntry[]>(initialLogs);
+  const [status, setStatus] = useState<ClusterStatus>("HEALTHY");
+  const isClient = useHasMounted();
 
-  // Simulation Logic
+  // Live feed: one new point per second, shaped by the current status. Re-subscribing when
+  // `status` changes only swaps the interval; the existing data is kept.
   useEffect(() => {
-    setIsClient(true);
-    // Initial data
-    const initialData = Array.from({ length: 20 }, (_, i) => ({
-      time: i,
-      value: 20 + Math.random() * 10
-    }));
-    setCpuData(initialData);
-    setMemData(initialData.map(d => ({ ...d, value: 30 + Math.random() * 5 })));
-
-    setLogs([
-      { id: '1', timestamp: new Date().toLocaleTimeString(), level: 'info', message: 'KubeGuard Agent v1.0.0 initialized' },
-      { id: '2', timestamp: new Date().toLocaleTimeString(), level: 'info', message: 'Connected to Cluster: production-us-east-1' },
-      { id: '3', timestamp: new Date().toLocaleTimeString(), level: 'info', message: 'Monitoring enabled for 52 pods' },
-    ]);
-
     const interval = setInterval(() => {
-      setCpuData(prev => {
-        const newVal = status === 'CRITICAL' ? 80 + Math.random() * 20 : (status === 'HEALING' ? 40 + Math.random() * 10 : 20 + Math.random() * 15);
-        const newEntry = { time: Date.now(), value: newVal };
-        return [...prev.slice(1), newEntry];
-      });
-
-      setMemData(prev => {
-        const newVal = status === 'CRITICAL' ? 90 + Math.random() * 10 : (status === 'HEALING' ? 60 + Math.random() * 10 : 35 + Math.random() * 5);
-        const newEntry = { time: Date.now(), value: newVal };
-        return [...prev.slice(1), newEntry];
-      });
-
+      setCpuData(prev => appendPoint(prev, "cpu", status));
+      setMemData(prev => appendPoint(prev, "memory", status));
     }, 1000);
 
     return () => clearInterval(interval);
@@ -80,8 +68,8 @@ export default function Dashboard() {
     }, 12000);
   };
 
-  const addLog = (level: "info" | "warning" | "error" | "success", message: string) => {
-    setLogs(prev => [...prev, { id: Math.random().toString(), timestamp: new Date().toLocaleTimeString(), level, message }]);
+  const addLog = (level: LogLevel, message: string) => {
+    setLogs(prev => [...prev, makeLog(level, message)]);
   };
 
   if (!isClient) {
