@@ -1,14 +1,14 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { AreaChart, Area, Tooltip, ResponsiveContainer } from "recharts";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
+import type { MetricPoint } from "@/lib/simulation";
 
 interface MetricCardProps {
     title: string;
-    data: any[];
+    data: MetricPoint[];
     color: string;
     value: string;
     unit: string;

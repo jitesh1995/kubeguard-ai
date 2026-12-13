@@ -1,18 +1,12 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Terminal as TerminalIcon, ShieldAlert, CheckCircle, Activity } from "lucide-react";
+import { Terminal as TerminalIcon } from "lucide-react";
+import type { LogEntry } from "@/lib/simulation";
 
-interface Log {
-    id: string;
-    timestamp: string;
-    level: "info" | "warning" | "error" | "success";
-    message: string;
-}
-
-export function AgentTerminal({ logs }: { logs: Log[] }) {
+export function AgentTerminal({ logs }: { logs: LogEntry[] }) {
     const scrollRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
