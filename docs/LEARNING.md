@@ -2,6 +2,61 @@
 
 Short "explain it" notes for each change to this repo: what was built, why, and how to talk about it.
 
+## 2026-12-15 — Next.js 16.5.2 security release: patching and triage
+
+### What was built
+- `next` and `eslint-config-next` 16.5.1 → **16.5.2**, the fixed version in the
+  [December 2026 Next.js security release](https://nextjs.org/blog/december-2026-security-release) (8 advisories, 6 rated high).
+- `semver` 6.3.1 → 6.3.2 and 7.7.3 → 7.8.6 (transitive, lint tooling only), fixing a regular-expression DoS
+  ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)). `npm audit` is back to 0.
+
+### How it works: triage, then patch
+"Affected version" and "actually exposed" are different questions. Each advisory needs a feature to be in use:
+
+| Advisory | Needs | Used here? |
+|---|---|---|
+| Credential disclosure via Server Action redirects (GHSA-4f2j-f7g9-g3gf) | A Server Action that redirects | No Server Actions |
+| Build artifacts exposed by unsafe `distDir` (GHSA-rq6j-fh97-5944) | Custom `distDir` inside a served folder | No, default `.next` |
+| DoS via `HEAD` on streaming routes (GHSA-88fg-wmqf-r2vf) | Streaming route handlers | No `route.ts` files |
+| XSS via cross-origin `<Link>` prefetch (GHSA-v7pf-f7p7-pj9g) | Attacker-influenced link targets | No, links are hard-coded or absent |
+| Image optimizer DoS, TIFF and PNG (GHSA-8887-pcm3-cj28, GHSA-7v27-pfr2-q832) | Attacker-controlled images at an allowed source | No uploads, no remote images |
+| Middleware authorization bypass (GHSA-v3w4-h9c5-whmh) | Query-based auth in middleware | No middleware |
+| Turbopack font fetch trusts compromised CAs (GHSA-ccxq-p9j9-rxm5) | Fetching Google Fonts during the build | **Yes**, `next/font/google` |
+
+Only the last one applies, at build time, and it needs an attacker who can intercept the font download with a
+trusted certificate. So the real risk was low. We patched the same day anyway: it's a patch-level bump with tests,
+and the table stops being true the moment someone adds a Server Action or an upload form.
+
+### Key lines to look at
+- `package.json`: exact pins (`"next": "16.5.2"`, no `^`), so a framework upgrade is always a reviewed change.
+- `app/layout.tsx`: the `next/font/google` import, which is what makes the font advisory relevant.
+
+### Design choice and alternatives
+- **Patch bump only.** React 19.3 is available, but mixing a minor upgrade into a security fix makes it harder to
+  review and to revert.
+- **Wait a few days before adopting a new release?** That's a sensible default against compromised packages.
+  A coordinated security release is the exception: the advisories are public, so waiting has its own risk.
+- **`npm audit fix`, never `--force`.** Without `--force`, npm stays inside the declared version ranges.
+- `npm audit` did not list the Next.js advisories on release day, so a green audit isn't proof of being patched.
+  Follow the framework's own security announcements too.
+
+### How to verify locally
+```bash
+npm ci
+npm ls next semver          # next 16.5.2, semver 6.3.2 / 7.8.6
+npm run lint && npx tsc --noEmit && npm run build && npm audit
+```
+
+### Interview questions
+1. **A critical framework CVE lands. What do you do first?** Check whether the running version is in the affected
+   range, then whether the vulnerable feature is used and reachable. That sets the urgency. Then apply the smallest
+   fixed version, run the checks, deploy, and confirm the deployed version.
+2. **Why patch if you aren't exposed?** Exposure depends on today's code, which changes. A small patch now is cheaper
+   than re-checking the analysis on every future pull request.
+3. **What is a transitive dependency and how do you fix one?** A package your dependencies pull in (here `semver`,
+   through ESLint plugins). If a fixed version fits the parent's range, updating the lockfile is enough. If not,
+   upgrade the parent or use npm `overrides`.
+
 ## 2026-12-12 — Security upgrade (Next.js 16.5.1), simulation bug fix, and CI
 
 ### What was built
