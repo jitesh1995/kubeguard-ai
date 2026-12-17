@@ -19,8 +19,9 @@ export interface LogEntry {
 export type MetricKind = "cpu" | "memory";
 
 // [base, random spread] per status: values climb during an outage and settle while healing.
+// CRITICAL CPU stays above 90 so the chart agrees with the ">90%" alert in the incident log.
 const RANGES: Record<MetricKind, Record<ClusterStatus, [number, number]>> = {
-  cpu: { HEALTHY: [20, 15], CRITICAL: [80, 20], HEALING: [40, 10] },
+  cpu: { HEALTHY: [20, 15], CRITICAL: [91, 9], HEALING: [40, 10] },
   memory: { HEALTHY: [35, 5], CRITICAL: [90, 10], HEALING: [60, 10] },
 };
 

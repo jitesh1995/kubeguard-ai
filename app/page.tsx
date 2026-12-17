@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MetricCard } from "@/components/metric-card";
 import { AgentTerminal } from "@/components/agent-terminal";
 import { useHasMounted } from "@/lib/hooks/use-has-mounted";
@@ -37,34 +37,44 @@ export default function Dashboard() {
     return () => clearInterval(interval);
   }, [status]);
 
+  // Timers of the outage in progress, so leaving the page can cancel the steps still to come.
+  const outageTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => {
+    const timers = outageTimers.current;
+    return () => timers.forEach(clearTimeout);
+  }, []);
+
+  const schedule = (step: () => void, delayMs: number) => {
+    outageTimers.current.push(setTimeout(step, delayMs));
+  };
 
   const triggerCrash = () => {
     setStatus("CRITICAL");
     addLog("warning", "Latency spike detected on ingress-controller-4f2a");
-    setTimeout(() => addLog("error", "POD OOMKilled: backend-api-service-3 (Exit Code 137)"), 1500);
-    setTimeout(() => addLog("error", "Critical alerts firing: High CPU Usage (>90%)"), 2500);
+    schedule(() => addLog("error", "POD OOMKilled: backend-api-service-3 (Exit Code 137)"), 1500);
+    schedule(() => addLog("error", "Critical alerts firing: High CPU Usage (>90%)"), 2500);
 
     // AI Intervention
-    setTimeout(() => {
+    schedule(() => {
       setStatus("HEALING");
       addLog("info", "AI AGENT: Analyzing crash dump...");
     }, 4000);
 
-    setTimeout(() => {
+    schedule(() => {
       addLog("info", "AI AGENT: Root cause identified - Memory leak in image processing service.");
     }, 6000);
 
-    setTimeout(() => {
+    schedule(() => {
       addLog("info", "AI AGENT: Action - Rolling back to stable revision v2.3.1");
     }, 8000);
 
-    setTimeout(() => {
+    schedule(() => {
       addLog("success", "Rollback successful. Verifying health checks...");
     }, 10000);
 
-    setTimeout(() => {
+    schedule(() => {
       setStatus("HEALTHY");
-      addLog("success", "System stablized. Incident report generated #892.");
+      addLog("success", "System stabilized. Incident report generated #892.");
     }, 12000);
   };
 
