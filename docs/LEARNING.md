@@ -2,6 +2,55 @@
 
 Short "explain it" notes for each change to this repo: what was built, why, and how to talk about it.
 
+## 2026-12-16 — Dashboard rendering fixes and first test suite
+
+### What was built
+- **Charts filled solid black → proper gradient.** The gradient id came from the card title, so the fill was
+  `url(#gradient-Cluster CPU Usage)`. Spaces are not allowed in an unquoted `url()`.
+- **Trend badges were blank red/green blocks → readable.** They used `bg-opacity-20`, which Tailwind CSS v4 removed.
+  Without it the background was fully opaque and the same colour as the text.
+- **Outage timers are cancelled on unmount.** Leaving the page mid-outage used to leave up to seven timers running.
+- **Critical CPU is now always above 90%**, so the number on the chart agrees with the ">90%" alert in the log.
+- **13 tests** (`tests/`, Vitest + Testing Library), run in CI. The gradient, badge and timer tests fail on the old code.
+
+### How it works
+1. `useId()` gives each card an id that is unique and has no spaces. Two cards with the same title no longer clash.
+2. `bg-red-500/20` is Tailwind v4's syntax for "this colour at 20% opacity".
+3. `schedule()` wraps `setTimeout` and stores each timer id in a ref. An effect's cleanup clears them all, and React
+   runs that cleanup on unmount. Clearing a timer that already fired does nothing, so no bookkeeping is needed.
+
+### Key lines to look at
+- `components/metric-card.tsx`: `const gradientId = ...useId()`.
+- `app/page.tsx`: `outageTimers`, the effect that clears it, and `schedule()`.
+- `lib/simulation.ts`: the `RANGES` table.
+
+### Design choice and alternatives
+- **`useId` instead of turning the title into a slug.** A slug fixes the spaces, but two cards with the same title
+  would still share an id.
+- **A ref for the timer ids, not state.** Nothing on screen depends on them, so they shouldn't cause a re-render.
+- **Left out on purpose: moving the incident script into a data table.** It would read better, but the bug fix doesn't
+  need it, and a small fix is easier to review and revert.
+- **Limit of these tests:** jsdom has no layout or painting. The tests check the `fill` attribute and class names;
+  the colours themselves were checked in a real browser. Screenshot tests would automate that, at a higher cost.
+
+### How to run and verify locally
+```bash
+npm ci
+npm test
+npm run dev   # click "Simulate Outage": tinted charts, readable "+145%" badge, log ends with "System stabilized"
+```
+If npm 10 crashes with `Cannot read properties of null (reading 'edgesOut')` while *adding* packages, use
+`npx npm@11 install ...`. `npm ci` works on both versions.
+
+### Interview questions
+1. **Why did lint, types and build all pass while the charts were black?** The broken parts were strings: a CSS
+   `url()` and a class name. No tool knew they were invalid, so only looking at the page, or a test on the rendered
+   output, could find them.
+2. **What breaks when a component doesn't clean up its timers?** The callbacks keep running after it is gone. That
+   wastes work, keeps its data in memory, and can cause duplicate updates when the component mounts again.
+3. **How do you know a regression test is worth having?** Run it against the old code. If it passes there, it doesn't
+   catch the bug.
+
 ## 2026-12-15 — Next.js 16.5.2 security release: patching and triage
 
 ### What was built
