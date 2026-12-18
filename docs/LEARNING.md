@@ -2,6 +2,65 @@
 
 Short "explain it" notes for each change to this repo: what was built, why, and how to talk about it.
 
+## 2026-12-17 — Automated dependency updates with Dependabot
+
+### What was built
+`.github/dependabot.yml`, which tells GitHub's Dependabot to open pull requests when this app's npm packages or
+the GitHub Actions used in CI have new releases. December needed two manual Next.js security upgrades
+(16.5.1, then 16.5.2). With this file, routine updates come in as small PRs that the existing CI already checks.
+
+### How it works, step by step
+1. Every Monday, Dependabot compares `package.json`/`package-lock.json` with the npm registry. Once a month, it
+   compares the `uses:` lines in `.github/workflows/` with the actions' latest tags.
+2. **Cooldown:** a release must be at least 7 days old before Dependabot proposes it. Most malicious or broken
+   npm releases (hijacked maintainer accounts, worm-style attacks) are found and removed within days, so a short
+   wait greatly lowers the chance of pulling one in.
+3. **Groups** turn many PRs into a few. A dependency joins the *first* group it matches, so order matters:
+   - `nextjs`: `next` + `eslint-config-next`. They are released together and must stay on the same version.
+   - `react`: `react`, `react-dom` and their `@types/*` packages, which must match each other.
+   - `runtime-minor-patch` / `dev-minor-patch`: every other minor/patch update, one PR per dependency type.
+4. Major versions of the remaining packages match no group, so each one gets its own PR. Breaking changes are
+   reviewed one at a time instead of being hidden in a batch.
+5. Each PR runs `.github/workflows/ci.yml` (lint, `tsc`, Vitest, `next build`, `npm audit`), so a green PR means
+   the update builds and passes the tests.
+
+### Key lines to look at
+- `cooldown.default-days: 7`: the supply-chain delay.
+- The `groups:` order: framework groups before the catch-all groups.
+- `update-types: ["minor", "patch"]` on the catch-all groups: this is what leaves majors as separate PRs.
+- `open-pull-requests-limit: 5`: limits how many PRs can be open at once.
+
+### Design choice and alternatives
+- **Dependabot vs. Renovate:** Renovate is more configurable (shared presets, auto-merge rules, a dependency
+  dashboard), but it needs a GitHub App installed. Dependabot is built into GitHub, needs only this file, and is
+  what most interviewers will already know. For a small app it's enough.
+- **Grouped vs. one PR per package:** one PR per package makes it easy to see which update broke the build, but
+  makes a lot of noise. Grouping minor/patch updates is the usual middle ground. If a grouped PR fails, its CI
+  log shows which package broke the build, and that package can be ignored or updated alone.
+- **No auto-merge:** auto-merge would need extra workflow permissions or repository settings. Merging is still a
+  manual click after CI is green.
+- **Security updates** (PRs for known CVEs) are a separate Dependabot feature, turned on in repository settings.
+  The cooldown doesn't apply to them. The `npm audit --audit-level=high` CI step remains the backstop either way.
+
+### How to verify locally
+```bash
+pip install check-jsonschema
+check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml   # schema check
+```
+After the file is merged, the repository's **Insights → Dependency graph → Dependabot** tab shows the last check
+and any errors. PRs appear on the next scheduled run.
+
+### Interview questions
+1. **How do you keep dependencies up to date without breaking production?** Automated update PRs (Dependabot or
+   Renovate) that must pass the same CI as any change: lint, type-check, tests, build and an audit. Minor and
+   patch updates are batched. Majors are reviewed one at a time. The lockfile makes every install reproducible.
+2. **What is a dependency cooldown, and why use one?** A minimum age before a new release is proposed. Compromised
+   npm packages are usually found and unpublished within hours or days, so waiting a week avoids most of them.
+   The cost is getting fixes slightly later. Security updates skip the wait, so that cost is small.
+3. **Why group `next` with `eslint-config-next`?** They're versioned together. Updating only one leaves the lint
+   config out of step with the framework, which can break lint or hide real rule changes. Grouping guarantees
+   they move in a single PR.
+
 ## 2026-12-16 — Dashboard rendering fixes and first test suite
 
 ### What was built
