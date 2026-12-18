@@ -1,0 +1,46 @@
+# Dependabot version updates: GitHub opens PRs when dependencies have new releases,
+# and the existing CI workflow (lint, type-check, tests, build, npm audit) checks each one.
+# Security updates for known advisories are separate and are not delayed by the cooldown below.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Supply-chain guard: wait a week after a release before proposing it, so a
+    # hijacked or broken version is usually yanked before it reaches a PR.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(dev-deps)"
+    # A dependency joins the first group it matches, so the framework groups come first.
+    groups:
+      # Next.js and its ESLint config are released together and must stay on the same version.
+      nextjs:
+        patterns: ["next", "eslint-config-next"]
+      # react, react-dom and their type packages must match each other.
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      # Everything else: batch minor/patch releases into one PR per type.
+      # Major releases are left out on purpose so each gets its own PR and review.
+      runtime-minor-patch:
+        dependency-type: production
+        update-types: ["minor", "patch"]
+      dev-minor-patch:
+        dependency-type: development
+        update-types: ["minor", "patch"]
+
+  # Keep the pinned actions in .github/workflows (checkout, setup-node) current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "ci"
+    groups:
+      github-actions:
+        patterns: ["*"]
