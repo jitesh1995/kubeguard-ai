@@ -221,3 +221,48 @@ npm run dev   # click "Simulate Outage": the log keeps every line through CRITIC
    Reading `cpuData` directly would always see the stale value from that render. A functional update always gets the latest state.
 3. **What does `useSyncExternalStore`'s third argument do?** It's the server snapshot, used during SSR and hydration.
    Returning `false` there and `true` on the client is a clean way to render client-only UI without an extra render.
+
+## 2026-12-18: Dependency bumps, and why a passing chart test broke on Recharts 3.11
+
+### What was built
+Dependabot opened grouped minor/patch bumps. Three merged as-is (react 19.3.1, tailwindcss 4.3.5,
+@testing-library/dom 10.4.2). The runtime group (recharts 3.5.1 → 3.11.3, tailwind-merge 3.7.3) failed CI:
+`tests/metric-card.test.tsx` found no chart areas to check. It shipped in #11 with a one-file test fix.
+
+### How it works, step by step
+1. jsdom (the fake browser Vitest uses) parses HTML and CSS but does no layout, so every element is 0×0.
+2. `ResponsiveContainer` renders nothing when its container is 0×0, so the test fakes a size.
+3. Recharts 3.5 (our previous version) measured with `getBoundingClientRect()`, and that is what the test stubbed.
+4. Recharts 3.11 measures the layout size with `clientWidth`/`clientHeight` instead. `getBoundingClientRect()`
+   includes CSS transforms, so a chart mounted inside a scaling animation (like our framer-motion cards) could
+   pick up the wrong size. The test's stub no longer reached the code, the size was 0 again, and nothing rendered.
+5. The fix stubs both APIs, so the test doesn't depend on which one the library uses.
+
+### Key lines to look at
+- `tests/metric-card.test.tsx`, `beforeEach`: the three `vi.spyOn(HTMLElement.prototype, ...)` calls. The
+  `"get"` third argument spies on a property getter (`clientWidth`) rather than a method.
+- `node_modules/recharts/lib/util/useElementSize.js`, `getElementSize`: where 3.11 reads `clientWidth`.
+
+### Design choice and alternatives
+- **Stub the browser APIs (chosen):** small, local to the test, and keeps the real `ResponsiveContainer` under test.
+- **`vi.mock("recharts")` to swap `ResponsiveContainer` for a fixed-size wrapper:** also common, but the test
+  would stop covering the component the app actually uses.
+- **Pass a fixed `width`/`height` to the chart in the component:** changes production code to suit the test
+  environment. Not worth it.
+- **Pin recharts at 3.5:** avoids the work but leaves the project drifting behind upstream fixes.
+
+### How to verify locally
+```bash
+npm ci
+npm test                      # 13/13 pass
+# To see the original failure, comment out the clientWidth/clientHeight spies and run npm test again.
+```
+
+### Interview questions
+1. **A minor dependency bump broke a test but not the app. How do you decide where the fix goes?** Read the CI log,
+   reproduce locally, and find what changed upstream. Here the library changed how it reads size, and only the
+   test environment (jsdom, no layout) depended on the old way. So the fix belongs in the test harness, not the app.
+2. **Why group Dependabot updates and keep major versions separate?** Grouping minor/patch updates cuts PR noise.
+   Major versions can carry breaking changes, so they get their own PR and a human review.
+3. **Why merge Dependabot PRs one at a time?** Each one changes `package-lock.json`. After a merge, the others
+   need a rebase so CI tests the exact combination that will land on the default branch.
