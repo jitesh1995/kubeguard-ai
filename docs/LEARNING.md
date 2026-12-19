@@ -232,7 +232,7 @@ Dependabot opened grouped minor/patch bumps. Three merged as-is (react 19.3.1, t
 ### How it works, step by step
 1. jsdom (the fake browser Vitest uses) parses HTML and CSS but does no layout, so every element is 0×0.
 2. `ResponsiveContainer` renders nothing when its container is 0×0, so the test fakes a size.
-3. Recharts up to 3.10 measured with `getBoundingClientRect()`, and that is what the test stubbed.
+3. Recharts 3.5 (our previous version) measured with `getBoundingClientRect()`, and that is what the test stubbed.
 4. Recharts 3.11 measures the layout size with `clientWidth`/`clientHeight` instead. `getBoundingClientRect()`
    includes CSS transforms, so a chart mounted inside a scaling animation (like our framer-motion cards) could
    pick up the wrong size. The test's stub no longer reached the code, the size was 0 again, and nothing rendered.

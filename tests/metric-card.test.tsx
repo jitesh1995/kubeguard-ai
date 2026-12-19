@@ -14,7 +14,7 @@ const card = (title: string, trend?: string) => (
 describe("MetricCard", () => {
   beforeEach(() => {
     // jsdom has no layout engine, and Recharts draws nothing in a 0x0 container.
-    // Recharts <3.11 measured with getBoundingClientRect(); 3.11+ reads clientWidth/clientHeight
+    // Recharts 3.5 measured with getBoundingClientRect(); 3.11 reads clientWidth/clientHeight
     // (layout size, unaffected by CSS transforms). Stub both so the test doesn't depend on which one.
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 100));
